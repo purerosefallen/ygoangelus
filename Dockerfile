@@ -21,7 +21,7 @@ ARG PREMAKE_REF=v5.0.0
 RUN checkout "$PREMAKE_REPO" "$PREMAKE_REF" /premake && cd /premake && ./Bootstrap.sh && git rev-parse HEAD > /premake.sha
 FROM compiler AS core
 ARG OCGCORE_REPO=https://code.moenext.com/nanahira/ygopro-core.git
-ARG OCGCORE_REF=develop
+ARG OCGCORE_REF=master
 ARG LUA_VERSION=5.4.9
 ARG LUA_SHA256=2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6
 COPY --from=premake /premake/bin/release/premake5 /usr/local/bin/premake5
