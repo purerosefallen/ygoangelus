@@ -17,6 +17,7 @@ A resource root contains `cards.cdb`, `lflist.conf` and the `script` tree. See [
 | --- | --- |
 | `YGOPRO_PATH` | `./ygopro`. Supply ordered root paths as a YAML list or comma-separated environment value. |
 | `EXTRA_SCRIPT_PATH` | Additional Lua preload paths after `./script/patches/entry.lua`, `./script/special.lua` and `./script/init.lua`. Paths like `./special/special.lua` are relative to a resource root. |
+| `PRELOAD_STANDARD_SCRIPTS` | Defaults to `1`. Set to `0` for replay services that previously loaded only the scripts explicitly listed in `EXTRA_SCRIPT_PATH`. |
 | `YGOPRO_RESOURCE_REFRESH_MINUTES` | Refreshes the CDB, banlists and WASM. An unset, invalid or nonpositive interval uses 10 minutes. Each duel retains the card data and WASM loaded at START. Loose Lua files are read when the core requests them. YPK scripts are loaded at START. |
 | `OCGCORE_WASM_PATH` | Explicit WASM override, followed by `DEFAULT_OCGCORE_WASM_PATH`. The image sets the latter to `/app/engine/libocgcore.wasm`. An empty or missing path falls through to the next source. If both paths are empty or missing, the wrapper loads its bundled engine. |
 | `OCGCORE_DEBUG_LOG` | Mirror core callbacks to local debug logs. All callbacks are delivered to the duel socket. |

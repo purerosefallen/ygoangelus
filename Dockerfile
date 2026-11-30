@@ -12,7 +12,10 @@ RUN checkout "$SCRIPT_REPO" "$SCRIPT_REF" /resources/script && checkout "$YGOPRO
     cp /tmp/ygopro/cards.cdb /tmp/ygopro/lflist.conf /resources && rm -rf /resources/script/.git /tmp/ygopro
 
 FROM ${BUILD_IMAGE} AS compiler
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git curl \
+ARG DEBIAN_MIRROR=deb.debian.org
+RUN if [ "$DEBIAN_MIRROR" != "deb.debian.org" ]; then \
+      sed -i "s|http://deb.debian.org/|http://$DEBIAN_MIRROR/|g" /etc/apt/sources.list.d/debian.sources; \
+    fi && apt-get update && apt-get install -y --no-install-recommends ca-certificates git curl \
     build-essential emscripten uuid-dev libssl-dev unzip && rm -rf /var/lib/apt/lists/*
 COPY ci/checkout.sh /usr/local/bin/checkout
 FROM compiler AS premake

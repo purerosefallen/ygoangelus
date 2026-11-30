@@ -54,9 +54,13 @@ export function resolveConfig(
   const resources: ResourceConfig = {
     roots: list(v.YGOPRO_PATH ?? './ygopro').map((p) => resolve(p)),
     preload: [
-      './script/patches/entry.lua',
-      './script/special.lua',
-      './script/init.lua',
+      ...(parseBool(v.PRELOAD_STANDARD_SCRIPTS ?? '1')
+        ? [
+            './script/patches/entry.lua',
+            './script/special.lua',
+            './script/init.lua',
+          ]
+        : []),
       ...list(v.EXTRA_SCRIPT_PATH),
     ],
     wasmPath: String(v.OCGCORE_WASM_PATH || ''),
