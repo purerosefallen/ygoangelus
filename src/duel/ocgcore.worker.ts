@@ -13,6 +13,7 @@ import {
   type OcgcoreWrapper,
   type OcgcoreDuel,
 } from 'koishipro-core.js';
+import { CardDataEntry } from 'ygopro-cdb-encode';
 import * as P from 'ygopro-msg-encode';
 import { CardStorage } from '../resources/card-storage.js';
 import type { DuelResources } from '../resources/resource-snapshot.js';
@@ -42,7 +43,11 @@ export class OcgcoreWorker {
     ));
     const cards = new CardStorage(resources.cards);
     wrapper.setScriptReader(scriptReader);
-    wrapper.setCardReader(cards.read);
+    wrapper.setCardReader((code) => {
+      const card = cards.read(code);
+      // Stored cards append OT metadata to the native card_data layout.
+      return card && new CardDataEntry().fromPartial(card);
+    });
     wrapper.setMessageHandler((_duel, message, type) => {
       void this.notify(type, message).catch(() => {});
     });

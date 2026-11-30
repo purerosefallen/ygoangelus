@@ -36,7 +36,11 @@ export async function createResources(dir) {
     await writeFile(join(root, 'script', name + '.lua'), '-- test fixture\n');
   await writeFile(
     join(root, 'script/utility.lua'),
-    'Auxiliary={PreloadUds=function() end}; aux=Auxiliary',
+    'Auxiliary={PreloadUds=function() end}; aux=Auxiliary\nfunction GetID() return self_table,self_code end',
+  );
+  await writeFile(
+    join(root, 'script/c101.lua'),
+    'local s=GetID()\nfunction s.initial_effect(c) Debug.Message("card 101 initialized") end\n',
   );
   // An adjust event executes after START, exercising a genuinely late Lua read.
   await writeFile(

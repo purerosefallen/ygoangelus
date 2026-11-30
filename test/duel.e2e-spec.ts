@@ -69,6 +69,17 @@ describe('duel worker over WebSocket', () => {
         (await client.call(new P.YGOProAngelusFinish())).decodeRegistry().from,
       ).toBe('fixture');
       expect(await client.closed).toBe(1000);
+      expect(
+        client.events
+          .filter(
+            (event) =>
+              event.type === P.YGOProAngelusCoreMessageType.ScriptError,
+          )
+          .map((event) => event.message),
+      ).toEqual([]);
+      expect(client.events.map((event) => event.message)).toContain(
+        'card 101 initialized',
+      );
     } finally {
       client.ws.terminate();
     }

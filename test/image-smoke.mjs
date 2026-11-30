@@ -114,6 +114,18 @@ async function trace(root, wasm, port) {
         'Missing Lua callback',
       );
       assert.equal(await client.closed, 1000);
+      assert.deepEqual(
+        client.events
+          .filter(
+            (event) =>
+              event.type === P.YGOProAngelusCoreMessageType.ScriptError,
+          )
+          .map((event) => event.message),
+        [],
+      );
+      assert(
+        client.events.some((event) => event.message === 'card 101 initialized'),
+      );
       return {
         frames,
         field: Buffer.from(field.raw).toString('hex'),
