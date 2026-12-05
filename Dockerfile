@@ -48,7 +48,7 @@ COPY . .
 RUN npm run build
 FROM test-runtime AS build
 RUN npm prune --omit=dev
-FROM ${NODE_IMAGE}
+FROM ${NODE_IMAGE} AS runtime
 WORKDIR /app
 ENV NODE_ENV=production DEFAULT_OCGCORE_WASM_PATH=/app/engine/libocgcore.wasm
 COPY --from=build /app/node_modules ./node_modules
@@ -58,3 +58,17 @@ COPY --from=core /artifacts ./engine
 COPY --from=resources /resources ./ygopro
 EXPOSE 3001
 CMD ["node", "dist/main.js"]
+
+FROM test-runtime AS ci-test
+RUN npm run lint && npm test && npm run typecheck && touch /tests-passed
+
+FROM runtime AS ci-smoke
+COPY test ./test
+ARG ARCH
+RUN test "$(node -p 'process.arch === "x64" ? "amd64" : process.arch')" = "$ARCH" && node test/image-smoke.mjs
+
+FROM scratch AS ci-results
+COPY --from=ci-test /tests-passed /
+COPY --from=ci-smoke /app/engine/core-build.txt /app/ygopro/script.sha /app/ygopro/ygopro.sha /
+
+FROM runtime

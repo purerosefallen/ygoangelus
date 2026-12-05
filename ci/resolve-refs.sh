@@ -9,8 +9,10 @@ resolve() {
   echo "$resolved"
 }
 pin_image() {
-  docker pull "$1" >&2
-  docker image inspect --format '{{index .RepoDigests 0}}' "$1"
+  info=$(docker buildx imagetools inspect "$1")
+  digest=$(printf '%s\n' "$info" | awk '$1 == "Digest:" { print $2; exit }')
+  printf '%s\n' "$digest" | grep -Eq '^sha256:[0-9a-f]{64}$' || return 1
+  printf '%s@%s\n' "${1%@*}" "$digest"
 }
 PREMAKE_REPO=${PREMAKE_REPO:-https://github.com/premake/premake-core.git}
 PREMAKE_REF=${PREMAKE_REF:-v5.0.0}
