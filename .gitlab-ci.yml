@@ -4,7 +4,7 @@ variables:
 
 prepare:
   stage: prepare
-  tags: [docker]
+  tags: [buildkit]
   script:
     - ci/resolve-refs.sh > build-inputs.env
     - cat build-inputs.env
@@ -22,7 +22,7 @@ prepare:
 
 build-amd64:
   extends: .image
-  tags: [docker]
+  tags: [buildkit]
   variables:
     ARCH: amd64
     NPM_TARBALL_CACHE: "https://mat-cacher.moenext.com"
@@ -36,7 +36,7 @@ build-arm64:
 
 publish:
   stage: deploy
-  tags: [docker]
+  tags: [buildkit]
   needs: [build-amd64, build-arm64]
   resource_group: angelus-manifest
   before_script:
