@@ -1,3 +1,8 @@
+include:
+  - project: mycard/docker-ci-template
+    ref: 7df292ab865cd990bfc76a1611c61d2234a2ad67
+    file: /ci/publish.yml
+
 stages: [prepare, build, deploy]
 variables:
   GIT_DEPTH: "1"
@@ -15,10 +20,28 @@ prepare:
 
 .image:
   stage: build
-  needs: [prepare]
+  needs:
+    - prepare
   before_script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login --username "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-  script: [ci/build-image.sh]
+  script:
+    - ci/build-image.sh
+    - |
+      case "$ARCH" in
+        amd64) ci_arch=x86 ;;
+        arm64) ci_arch=arm ;;
+        *) exit 2 ;;
+      esac
+      report="$(docker buildx imagetools inspect "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA-$ARCH")"
+      digest="$(printf '%s\n' "$report" | awk '$1 == "Digest:" { print $2; exit }')"
+      printf '%s\n' "$digest" | grep -Eq '^sha256:[a-f0-9]{64}$'
+      mkdir -p .docker-ci/image
+      printf '%s@%s\n' "$CI_REGISTRY_IMAGE" "$digest" >".docker-ci/image/$ci_arch.ref"
+  artifacts:
+    paths:
+      - .docker-ci/
+  variables:
+    BUILDX_NO_DEFAULT_ATTESTATIONS: '1'
 
 build-amd64:
   extends: .image
@@ -35,26 +58,19 @@ build-arm64:
     NPM_TARBALL_CACHE: ""
 
 publish:
-  stage: deploy
-  tags: [buildkit]
-  needs: [build-amd64, build-arm64]
+  extends: .docker-ci:publish
   resource_group: angelus-manifest
-  before_script:
-    - echo "$CI_REGISTRY_PASSWORD" | docker login --username "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+  needs:
+    - job: build-amd64
+      artifacts: true
+    - job: build-arm64
+      artifacts: true
+  variables:
+    DOCKER_CI_BUILD_ARM: 'true'
+    DOCKER_CI_MANIFEST_TAGS: $CI_COMMIT_REF_SLUG
   script:
     - |
-      set -eu
-      tags="$CI_COMMIT_REF_SLUG"
-      if [ -n "${CI_COMMIT_BRANCH:-}" ]; then
-        head=$(git ls-remote origin "refs/heads/$CI_COMMIT_BRANCH" | cut -f1)
-        if [ "$head" != "$CI_COMMIT_SHA" ]; then
-          echo "A newer revision owns the branch image"
-          exit 0
-        fi
-        if [ "$CI_COMMIT_BRANCH" = master ]; then tags="$tags latest"; fi
+      if [ "${CI_COMMIT_BRANCH:-}" = master ]; then
+        DOCKER_CI_LATEST_TAGS=latest
       fi
-      for tag in $tags; do
-        image="$CI_REGISTRY_IMAGE:$tag"
-        docker buildx imagetools create -t "$image" "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA-amd64" "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA-arm64"
-        docker buildx imagetools inspect "$image"
-      done
+    - !reference ['.docker-ci:publish', script]
