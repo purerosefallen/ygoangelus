@@ -9,6 +9,10 @@ resolve() {
   echo "$resolved"
 }
 pin_image() {
+  if command -v docker_ci_resolve_image >/dev/null 2>&1; then
+    docker_ci_resolve_image "$1"
+    return
+  fi
   info=$(docker buildx imagetools inspect "$1")
   digest=$(printf '%s\n' "$info" | awk '$1 == "Digest:" { print $2; exit }')
   printf '%s\n' "$digest" | grep -Eq '^sha256:[0-9a-f]{64}$' || return 1

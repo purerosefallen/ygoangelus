@@ -1,17 +1,20 @@
 include:
   - project: mycard/docker-ci-template
-    ref: 7df292ab865cd990bfc76a1611c61d2234a2ad67
-    file: /ci/publish.yml
-
+    ref: v1.0.2
+    file:
+      - /ci/publish.yml
+      - /ci/build.yml
+      - /ci/utility.yml
 stages: [prepare, build, deploy]
 variables:
   GIT_DEPTH: "1"
 
 prepare:
+  extends: .docker-ci:base-x86
   stage: prepare
-  tags: [buildkit]
   script:
-    - ci/resolve-refs.sh > build-inputs.env
+    - !reference ['.docker-ci:resolve-image', script]
+    - . ci/resolve-refs.sh > build-inputs.env
     - cat build-inputs.env
   artifacts:
     paths: [build-inputs.env]
@@ -22,21 +25,35 @@ prepare:
   stage: build
   needs:
     - prepare
-  before_script:
-    - echo "$CI_REGISTRY_PASSWORD" | docker login --username "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
   script:
-    - ci/build-image.sh
     - |
-      case "$ARCH" in
-        amd64) ci_arch=x86 ;;
-        arm64) ci_arch=arm ;;
-        *) exit 2 ;;
-      esac
-      report="$(docker buildx imagetools inspect "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA-$ARCH")"
-      digest="$(printf '%s\n' "$report" | awk '$1 == "Digest:" { print $2; exit }')"
-      printf '%s\n' "$digest" | grep -Eq '^sha256:[a-f0-9]{64}$'
-      mkdir -p .docker-ci/image
-      printf '%s@%s\n' "$CI_REGISTRY_IMAGE" "$digest" >".docker-ci/image/$ci_arch.ref"
+      export DOCKER_CI_ARG__ARCH="$ARCH"
+      export DOCKER_CI_ARG__NPM_TARBALL_CACHE="$NPM_TARBALL_CACHE"
+      export DOCKER_CI_ARG__PREMAKE_REPO="$PREMAKE_REPO"
+      export DOCKER_CI_ARG__PREMAKE_REF="$PREMAKE_REF"
+      export DOCKER_CI_ARG__SCRIPT_REPO="$SCRIPT_REPO"
+      export DOCKER_CI_ARG__SCRIPT_REF="$SCRIPT_REF"
+      export DOCKER_CI_ARG__YGOPRO_REPO="$YGOPRO_REPO"
+      export DOCKER_CI_ARG__YGOPRO_REF="$YGOPRO_REF"
+      export DOCKER_CI_ARG__OCGCORE_REPO="$OCGCORE_REPO"
+      export DOCKER_CI_ARG__OCGCORE_REF="$OCGCORE_REF"
+      export DOCKER_CI_ARG__GIT_IMAGE="$GIT_IMAGE"
+      export DOCKER_CI_ARG__BUILD_IMAGE="$BUILD_IMAGE"
+      export DOCKER_CI_ARG__NODE_IMAGE="$NODE_IMAGE"
+      DOCKER_CI_BUILD_MODE=export
+      DOCKER_CI_OUTPUT_DIR=.docker-ci/angelus-results
+      DOCKER_CI_TARGET=ci-results
+      DOCKER_CI_NO_CACHE_FILTER=ci-test,ci-smoke
+    - !reference ['.docker-ci:build', script]
+    - |
+      test -f .docker-ci/angelus-results/tests-passed
+      cat .docker-ci/angelus-results/core-build.txt .docker-ci/angelus-results/script.sha .docker-ci/angelus-results/ygopro.sha
+      DOCKER_CI_BUILD_MODE=push
+      DOCKER_CI_TARGET=runtime
+      DOCKER_CI_NO_CACHE_FILTER=
+      DOCKER_CI_BUILD_TAGS="$CI_COMMIT_SHA-$ARCH"
+      rm -rf .docker-ci/angelus-results
+    - !reference ['.docker-ci:build', script]
   artifacts:
     paths:
       - .docker-ci/
@@ -44,15 +61,17 @@ prepare:
     BUILDX_NO_DEFAULT_ATTESTATIONS: '1'
 
 build-amd64:
-  extends: .image
-  tags: [buildkit]
+  extends:
+    - .docker-ci:build-x86
+    - .image
   variables:
     ARCH: amd64
     NPM_TARBALL_CACHE: "https://mat-cacher.moenext.com"
 
 build-arm64:
-  extends: .image
-  tags: [docker-arm]
+  extends:
+    - .docker-ci:build-arm
+    - .image
   variables:
     ARCH: arm64
     NPM_TARBALL_CACHE: ""
