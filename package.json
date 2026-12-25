@@ -35,7 +35,7 @@
     "yaml": "^2",
     "ws": "^8",
     "yuzuthread": "1.0.10",
-    "koishipro-core.js": "2.0.0",
+    "koishipro-core.js": "2.0.2",
     "ygopro-msg-encode": "1.4.1",
     "ygopro-cdb-encode": "^1.1.1",
     "ygopro-deck-encode": "^1.0.16",
